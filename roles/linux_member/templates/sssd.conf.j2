@@ -11,7 +11,7 @@ krb5_realm = {{ linux_member_domain | upper }}
 realmd_tags = manages-system joined-with-adcli
 # Ids worked out from each user's SID: the same SID gives the same uid on every member, nothing stored in the domain
 ldap_id_mapping = True
-# scott, not scott@{{ linux_member_domain | lower }}
+# alice, not alice@{{ linux_member_domain | lower }}
 use_fully_qualified_names = False
 override_homedir = {{ linux_member_homedir }}
 default_shell = {{ linux_member_shell }}
