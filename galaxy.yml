@@ -3,16 +3,18 @@
 # each lab from git at a pinned commit; the dependencies are pinned to the versions the roles were written against.
 namespace: wiscolabx
 name: roles
-version: 0.6.0
+version: 0.7.0
 readme: README.md
 authors:
   - Lee Wiscovitch
-description: Generic roles for shared Windows services (Active Directory first), with no value of any one lab
+description: Generic roles for shared Windows services (Active Directory first) and Linux members of it, with no value of any one lab
 license:
   - MIT
 tags:
   - windows
   - activedirectory
+  - linux
+  - sssd
 dependencies:
   microsoft.ad: "1.12.1"
   ansible.windows: "3.9.2"

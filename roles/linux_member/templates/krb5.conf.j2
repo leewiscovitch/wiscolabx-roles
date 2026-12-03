@@ -1,0 +1,7 @@
+# {{ ansible_managed }} (role wiscolabx.roles.linux_member). SSSD finds the controllers itself; this file is for
+# kinit, klist and adcli by hand. The KDCs come from the domain's SRV records
+[libdefaults]
+    default_realm = {{ linux_member_domain | upper }}
+    dns_lookup_realm = false
+    dns_lookup_kdc = true
+    rdns = false

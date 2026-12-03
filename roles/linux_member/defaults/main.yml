@@ -1,0 +1,17 @@
+---
+# Required, no default (meta/argument_specs.yml): linux_member_domain, linux_member_join_user,
+# linux_member_join_password.
+# The OU the computer object is made in, as a distinguished name; empty: the domain's default (CN=Computers). Only
+# used for the join: a machine that is a member already is not moved
+linux_member_ou: ""
+# The domain's groups whose members may log in (SSSD's simple access provider). Empty: no domain user may log in
+# (access_provider = deny); local users are never affected
+linux_member_allow_groups: []
+# A domain user's home directory and shell, the same for every user (%u: the short user name)
+linux_member_homedir: /home/%u
+linux_member_shell: /bin/bash
+# The domain's groups whose members may log in over SSH with their password (a Match block in sshd_config.d).
+# Empty: the file is removed, sshd's own setting stands for everyone
+linux_member_ssh_password_groups: []
+# The SSH daemon's unit, reloaded when that file changes
+linux_member_ssh_service: ssh

@@ -1,0 +1,28 @@
+# {{ ansible_managed }} (role wiscolabx.roles.linux_member; its README.md says what each line is for)
+[sssd]
+domains = {{ linux_member_domain | lower }}
+config_file_version = 2
+services = nss, pam
+
+[domain/{{ linux_member_domain | lower }}]
+id_provider = ad
+ad_domain = {{ linux_member_domain | lower }}
+krb5_realm = {{ linux_member_domain | upper }}
+realmd_tags = manages-system joined-with-adcli
+# Ids worked out from each user's SID: the same SID gives the same uid on every member, nothing stored in the domain
+ldap_id_mapping = True
+# scott, not scott@{{ linux_member_domain | lower }}
+use_fully_qualified_names = False
+override_homedir = {{ linux_member_homedir }}
+default_shell = {{ linux_member_shell }}
+# A user who logged in once may log in again while no controller answers
+cache_credentials = True
+# The machine's DNS name is not written into the domain's DNS by this machine
+dyndns_update = False
+{% if linux_member_allow_groups | length > 0 %}
+access_provider = simple
+simple_allow_groups = {{ linux_member_allow_groups | join(', ') }}
+{% else %}
+# No group may log in (simple with empty lists would let every domain user in)
+access_provider = deny
+{% endif %}

@@ -3,6 +3,13 @@
 Newest first. The version is `galaxy.yml`'s; each lab installs the collection at a commit, so a change that
 alters a role's variables or behaviour also says so here.
 
+## 0.7.0 (2026-12-03)
+
+- New role `linux_member`: a Debian or Ubuntu machine joined by adcli (the password on stdin) unless `adcli
+  testjoin` already passes, then that test repeated until replication brings the account; SSSD with id mapping,
+  short names, one home pattern and shell, access by a list of groups (none: `access_provider = deny`);
+  optionally SSH password logins for given groups (a `Match Group` file). Tested on Ubuntu 26.04 (SSSD 2.12)
+
 ## 0.6.0 (2026-11-19)
 
 - `ad_controller`: a machine that is no controller yet first joins the domain as a member (with its reboot) and

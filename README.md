@@ -1,6 +1,7 @@
 # wiscolabx-roles
 
-The Ansible collection `wiscolabx.roles`: generic roles for shared Windows services, Active Directory first. They
+The Ansible collection `wiscolabx.roles`: generic roles for shared Windows services, Active Directory first, and
+Linux machines joining it. They
 hold no value of any one environment: every name, address and secret comes in as a variable, and the roles say
 nothing about how the machines are made or reached.
 
@@ -38,6 +39,7 @@ Each with its own `README.md` (variables, and the steps by hand it stands for):
 | `ad_directory` | one controller | OUs, groups, users and memberships from a variable |
 | `ad_member` | members | joins the domain into a given OU |
 | `ad_demote` | a controller to retire | demotes it to a member server, the reboot (not the last controller, not a role holder) |
+| `linux_member` | Debian or Ubuntu machines | joins the domain (adcli), its users through SSSD, who may log in |
 
 ## Using it
 
@@ -55,7 +57,7 @@ whether a machine is a new forest or joins. One way, the order this collection w
 4. `ad_dns` and `ad_time` on every controller. `ad_time` reads the machine's role at each run, so after the PDC
    emulator moves (a seize or a transfer), run it again on every controller
 5. `ad_directory` once, on one controller (what it makes replicates)
-6. `ad_member` on the members
+6. `ad_member` on the members, `linux_member` on Linux members
 
 **Not in the roles**, because they differ per environment or need a person's yes: moving or seizing the FSMO
 roles, removing a dead controller's objects (metadata cleanup), the machines themselves. `ad_demote` demotes a

@@ -1,0 +1,53 @@
+---
+argument_specs:
+  main:
+    short_description: Joins a Debian or Ubuntu machine to an existing domain, its users seen through SSSD
+    description:
+      - Installs SSSD, adcli and Kerberos, joins the machine to the domain under its own host name (adcli join,
+        the password on stdin) unless its keytab already works (adcli testjoin), and writes sssd.conf, krb5.conf and
+        an optional sshd Match block. The host name is not changed.
+      - The machine must find the domain through its DNS (the domain's SRV records) and have its clock in time
+        before it starts.
+    options:
+      linux_member_domain:
+        type: str
+        required: true
+        description: The DNS name of the domain to join (example.test).
+      linux_member_join_user:
+        type: str
+        required: true
+        description: A user allowed to join machines to the domain, its bare name (admin) or admin@EXAMPLE.TEST.
+      linux_member_join_password:
+        type: str
+        required: true
+        no_log: true
+        description: That user's password.
+      linux_member_ou:
+        type: str
+        default: ""
+        description:
+          - The OU for the computer object (OU=servers,DC=example,DC=test). Empty, the domain's default. Only used
+            when joining.
+      linux_member_allow_groups:
+        type: list
+        elements: str
+        default: []
+        description: The domain's groups whose members may log in. Empty, no domain user may log in.
+      linux_member_homedir:
+        type: str
+        default: /home/%u
+        description: A domain user's home directory (SSSD's override_homedir; %u is the short user name).
+      linux_member_shell:
+        type: str
+        default: /bin/bash
+        description: A domain user's shell (SSSD's default_shell).
+      linux_member_ssh_password_groups:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The groups whose members may log in over SSH with a password (sshd Match Group). Empty, no such file.
+      linux_member_ssh_service:
+        type: str
+        default: ssh
+        description: The SSH daemon's systemd unit, reloaded when the Match block changes.

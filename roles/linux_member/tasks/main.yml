@@ -1,0 +1,122 @@
+---
+# A Debian or Ubuntu machine into the domain, its users seen through SSSD (README.md). The required variables are
+# checked by meta/argument_specs.yml before this runs.
+
+- name: The computer name fits the domain's 15 characters
+  ansible.builtin.assert:
+    that: ansible_facts['hostname'] | length <= 15
+    fail_msg: >-
+      The host name {{ ansible_facts['hostname'] }} is longer than 15 characters: adcli would cut the computer
+      account's name, and two machines could share one. Rename the machine first (not this role's to do)
+    quiet: true
+
+- name: SSSD, adcli, realmd and the Kerberos tools
+  ansible.builtin.apt:
+    name: [realmd, sssd, sssd-tools, adcli, libnss-sss, libpam-sss, krb5-user]
+    state: present
+  register: linux_member_packages
+
+- name: Kerberos's settings (for kinit and adcli by hand)
+  ansible.builtin.template:
+    src: krb5.conf.j2
+    dest: /etc/krb5.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+# Its keytab logs in to a controller: the machine is a member and its password is the one the domain knows.
+# A machine without the packages (check mode) or without a keytab answers non-zero
+- name: Is it a member already (adcli testjoin)
+  ansible.builtin.command:
+    argv: [adcli, testjoin, "--domain={{ linux_member_domain }}"]
+  register: linux_member_testjoin
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# no_log hides the password on stdin; the password is not in adcli's output, so the rescue shows that
+- name: The join
+  when: linux_member_testjoin.rc != 0
+  block:
+    - name: Join the domain (adcli join, the password on stdin)
+      ansible.builtin.command:
+        argv: >-
+          {{ ['adcli', 'join', '--domain=' ~ linux_member_domain, '--login-user=' ~ linux_member_join_user,
+              '--stdin-password']
+             + (['--domain-ou=' ~ linux_member_ou] if linux_member_ou else []) }}
+        stdin: "{{ linux_member_join_password }}"
+      register: linux_member_join
+      changed_when: true
+      no_log: true
+
+    # The account is made on one controller; another may be asked first until replication brings it (seen: a
+    # minute at most). The same test as above, until it passes
+    - name: The new account works (adcli testjoin, while replication catches up)
+      ansible.builtin.command:
+        argv: [adcli, testjoin, "--domain={{ linux_member_domain }}"]
+      register: linux_member_testjoin_after
+      until: linux_member_testjoin_after.rc == 0
+      retries: 18
+      delay: 10
+      changed_when: false
+  rescue:
+    - name: Say why it failed
+      ansible.builtin.fail:
+        msg:
+          - Joining {{ ansible_facts['hostname'] }} to {{ linux_member_domain }} failed. adcli said
+          - "{{ linux_member_join.stderr_lines | default(['nothing: it did not run']) }}"
+          - "adcli testjoin after it: {{ linux_member_testjoin_after.stderr | default('not run') }}"
+          - "Common causes (README.md): the domain not found in DNS, the clock off by more than 5 minutes, the OU not
+            there, a computer account of the same name made by another machine"
+
+- name: What would be done (check mode)
+  ansible.builtin.debug:
+    msg: >-
+      Would join {{ ansible_facts['hostname'] }} to {{ linux_member_domain }}{{ (' into ' ~ linux_member_ou) if
+      linux_member_ou else '' }} as {{ linux_member_join_user }}
+  when: ansible_check_mode and linux_member_testjoin.rc != 0
+
+- name: SSSD's settings
+  ansible.builtin.template:
+    src: sssd.conf.j2
+    dest: /etc/sssd/sssd.conf
+    owner: root
+    # What sssd's own unit sets at each start (sssd 2.10 on runs as the user sssd and reads it through its group);
+    # anything else is undone at the next start. Before the packages (a check run) there is no group sssd
+    group: "{{ 'root' if (ansible_check_mode and linux_member_packages is changed) else 'sssd' }}"
+    mode: "0640"
+  notify: Restart sssd
+
+# libnss-sss adds sss itself on most releases; this makes sure, and leaves other sources and their order alone
+- name: The name service asks SSSD for users and groups
+  ansible.builtin.replace:
+    path: /etc/nsswitch.conf
+    regexp: '^({{ item }}:(?!.*\bsss\b).*?)\s*$'
+    replace: '\1 sss'
+  loop: [passwd, group, shadow]
+
+- name: SSSD runs
+  ansible.builtin.systemd_service:
+    name: sssd
+    enabled: true
+    state: started
+  # a check run before the packages are there has no unit yet
+  when: not (ansible_check_mode and linux_member_packages is changed)
+
+- name: Password logins over SSH for the given groups
+  ansible.builtin.template:
+    src: sshd-password-groups.conf.j2
+    dest: /etc/ssh/sshd_config.d/40-linux-member.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  when: linux_member_ssh_password_groups | length > 0
+  notify: Reload ssh
+
+- name: No such file when no group is given
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/40-linux-member.conf
+    state: absent
+  when: linux_member_ssh_password_groups | length == 0
+  notify: Reload ssh

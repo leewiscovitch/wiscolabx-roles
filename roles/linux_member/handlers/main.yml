@@ -1,0 +1,11 @@
+---
+- name: Restart sssd
+  ansible.builtin.systemd_service:
+    name: sssd
+    state: restarted
+  when: not (ansible_check_mode and linux_member_packages is changed)
+
+- name: Reload ssh
+  ansible.builtin.systemd_service:
+    name: "{{ linux_member_ssh_service }}"
+    state: reloaded
