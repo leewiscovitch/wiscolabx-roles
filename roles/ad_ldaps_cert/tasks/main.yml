@@ -6,7 +6,7 @@
     that:
       - ad_ldaps_cert_pfx_src | length > 0
       - ad_ldaps_cert_pfx_password | length > 0
-      - ad_ldaps_cert_thumbprint | regex_search('^[0-9A-Fa-f]{40}$')
+      - ad_ldaps_cert_thumbprint is match('^[0-9A-Fa-f]{40}$')
     fail_msg: ad_ldaps_cert_pfx_src, ad_ldaps_cert_pfx_password and ad_ldaps_cert_thumbprint (40 hex digits) are required
     quiet: true
 
