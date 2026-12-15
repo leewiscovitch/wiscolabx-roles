@@ -1,0 +1,81 @@
+---
+# A controller's LDAPS certificate (README.md). Idempotent by the thumbprint: a store that holds it with its key is
+# left alone, and the PFX is not even copied.
+- name: The required variables are set
+  ansible.builtin.assert:
+    that:
+      - ad_ldaps_cert_pfx_src | length > 0
+      - ad_ldaps_cert_pfx_password | length > 0
+      - ad_ldaps_cert_thumbprint | regex_search('^[0-9A-Fa-f]{40}$')
+    fail_msg: ad_ldaps_cert_pfx_src, ad_ldaps_cert_pfx_password and ad_ldaps_cert_thumbprint (40 hex digits) are required
+    quiet: true
+
+- name: What the store holds
+  ansible.windows.win_powershell:
+    parameters:
+      Store: "{{ ad_ldaps_cert_store }}"
+      Thumbprint: "{{ ad_ldaps_cert_thumbprint | upper }}"
+    script: |
+      param ([string]$Store, [string]$Thumbprint)
+      $WhatIfPreference = $false
+      $Ansible.Changed = $false
+      $c = Get-ChildItem $Store | Where-Object Thumbprint -eq $Thumbprint
+      [pscustomobject]@{ present = [bool]($c -and $c.HasPrivateKey) }
+  register: ad_ldaps_cert_have
+  check_mode: false
+
+- name: The import
+  when: not ad_ldaps_cert_have.output[0].present
+  block:
+    - name: The PFX copied to the machine
+      ansible.windows.win_copy:
+        src: "{{ ad_ldaps_cert_pfx_src }}"
+        dest: "{{ ad_ldaps_cert_remote_dir }}\\ad_ldaps_cert.pfx"
+      no_log: true
+
+    - name: The PFX imported into the store (the key not exportable)
+      ansible.windows.win_powershell:
+        parameters:
+          Path: "{{ ad_ldaps_cert_remote_dir }}\\ad_ldaps_cert.pfx"
+          Store: "{{ ad_ldaps_cert_store }}"
+          Password: "{{ ad_ldaps_cert_pfx_password }}"
+          Thumbprint: "{{ ad_ldaps_cert_thumbprint | upper }}"
+        script: |
+          param ([string]$Path, [string]$Store, [string]$Password, [string]$Thumbprint)
+          $pw = ConvertTo-SecureString $Password -AsPlainText -Force
+          $c = Import-PfxCertificate -FilePath $Path -CertStoreLocation $Store -Password $pw
+          if (-not ($c | Where-Object Thumbprint -eq $Thumbprint)) { throw "the PFX holds another certificate than $Thumbprint" }
+      no_log: true
+  always:
+    - name: The PFX removed from the machine
+      ansible.windows.win_file:
+        path: "{{ ad_ldaps_cert_remote_dir }}\\ad_ldaps_cert.pfx"
+        state: absent
+
+- name: An older certificate with the same subject removed, its key too
+  ansible.windows.win_powershell:
+    parameters:
+      Store: "{{ ad_ldaps_cert_store }}"
+      Thumbprint: "{{ ad_ldaps_cert_thumbprint | upper }}"
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param ([string]$Store, [string]$Thumbprint)
+      $WhatIfPreference = $false
+      $Ansible.Changed = $false
+      $new = Get-ChildItem $Store | Where-Object Thumbprint -eq $Thumbprint
+      if (-not $new) { if ($Ansible.CheckMode) { 'the new certificate is not there yet (check mode)' }; return }
+      foreach ($o in Get-ChildItem $Store | Where-Object { $_.Subject -eq $new.Subject -and $_.Thumbprint -ne $Thumbprint }) {
+          $Ansible.Changed = $true
+          "removed $($o.Thumbprint) (to $($o.NotAfter.ToString('u')))"
+          if (-not $Ansible.CheckMode) { Remove-Item "$Store\$($o.Thumbprint)" -DeleteKey }
+      }
+  when: ad_ldaps_cert_remove_older | bool
+  register: ad_ldaps_cert_older
+
+- name: The directory service told to take the certificate up (renewServerCertificate, no restart)
+  ansible.windows.win_powershell:
+    script: |
+      $r = [ADSI]'LDAP://localhost/RootDSE'
+      $r.Put('renewServerCertificate', 1)
+      $r.SetInfo()
+  when: not ad_ldaps_cert_have.output[0].present or ad_ldaps_cert_older is changed

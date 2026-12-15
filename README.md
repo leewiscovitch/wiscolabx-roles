@@ -40,6 +40,7 @@ Each with its own `README.md` (variables, and the steps by hand it stands for):
 | `ad_member` | members | joins the domain into a given OU |
 | `ad_demote` | a controller to retire | demotes it to a member server, the reboot (not the last controller, not a role holder) |
 | `linux_member` | Debian or Ubuntu machines | joins the domain (adcli), its users through SSSD, who may log in |
+| `ad_ldaps_cert` | the controllers | a server certificate for LDAPS from a PFX (a public CA's), taken up without a restart |
 
 ## Using it
 

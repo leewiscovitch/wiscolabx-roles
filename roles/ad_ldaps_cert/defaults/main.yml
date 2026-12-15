@@ -1,0 +1,8 @@
+---
+# Role ad_ldaps_cert (README.md): a server certificate for LDAPS imported into a controller's computer store.
+ad_ldaps_cert_pfx_src: ""            # required: the PFX on the controller node (Ansible's side), key and chain inside
+ad_ldaps_cert_pfx_password: ""       # required: the PFX's password (never logged)
+ad_ldaps_cert_thumbprint: ""         # required: the SHA-1 thumbprint of the certificate in the PFX (hex, no colons)
+ad_ldaps_cert_remote_dir: C:\Windows\Temp   # where the PFX lies on the machine for the import; removed right after
+ad_ldaps_cert_store: Cert:\LocalMachine\My  # the computer's Personal store: where the directory service looks
+ad_ldaps_cert_remove_older: true     # remove a certificate with the same subject and another thumbprint, its key too

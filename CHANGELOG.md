@@ -3,6 +3,13 @@
 Newest first. The version is `galaxy.yml`'s; each lab installs the collection at a commit, so a change that
 alters a role's variables or behaviour also says so here.
 
+## 0.8.0 (2026-12-15)
+
+- New role `ad_ldaps_cert`: a server certificate for LDAPS from a PFX the lab packs (a public CA's, no AD Certificate
+  Services): imported into the computer's Personal store unless its thumbprint is there with its key, the PFX
+  removed from the machine whatever happened, an older certificate of the same subject removed with its key, then
+  `renewServerCertificate` on the rootDSE (no restart). Tested on Windows Server 2025 with Let's Encrypt's RSA chain
+
 ## 0.7.0 (2026-12-03)
 
 - New role `linux_member`: a Debian or Ubuntu machine joined by adcli (the password on stdin) unless `adcli
