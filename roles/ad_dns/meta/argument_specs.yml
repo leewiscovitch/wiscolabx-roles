@@ -4,7 +4,8 @@ argument_specs:
     short_description: A controller's DNS service, its forwarders and scavenging
     description:
       - Sets the DNS service's forwarders to exactly the given list, turns scavenging on at the given interval and
-        aging on for every directory-integrated primary zone. Changes only what differs.
+        aging on for every directory-integrated primary zone, and makes the given static A records exactly so.
+        Changes only what differs.
     options:
       ad_dns_forwarders:
         type: list
@@ -15,3 +16,14 @@ argument_specs:
         type: str
         default: "7.00:00:00"
         description: The scavenging interval, a TimeSpan string (days.hours:minutes:seconds).
+      ad_dns_records:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Static A records, each made exactly its list of addresses (others of that name removed), with no timestamp
+            so scavenging never takes them. Written on one controller of the play; the zone replicates.
+        options:
+          zone: {type: str, required: true, description: The zone (example.test).}
+          name: {type: str, required: true, description: The name within the zone (ldap).}
+          addresses: {type: list, elements: str, required: true, description: Its addresses (192.0.2.10).}

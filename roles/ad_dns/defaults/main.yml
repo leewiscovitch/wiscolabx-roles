@@ -4,3 +4,6 @@
 # for every directory-integrated zone, so only records that registered themselves (and then stopped) go; static ones
 # never age.
 ad_dns_scavenging_interval: "7.00:00:00"
+# Static A records in the controllers' zones (README.md "Records"): each {zone, name, addresses}; a name's A records
+# are made exactly that list, with no timestamp (never aged). Written on one controller; the zone replicates.
+ad_dns_records: []

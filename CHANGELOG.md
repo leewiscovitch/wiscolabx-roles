@@ -3,6 +3,12 @@
 Newest first. The version is `galaxy.yml`'s; each lab installs the collection at a commit, so a change that
 alters a role's variables or behaviour also says so here.
 
+## 0.9.0 (2026-12-15)
+
+- Role `ad_dns`: `ad_dns_records`, static A records (`{zone, name, addresses}`), each name made exactly its list with
+  no timestamp, written on one controller of the play (the zone replicates). Default `[]`: nothing changes for a lab
+  that doesn't set it
+
 ## 0.8.0 (2026-12-15)
 
 - New role `ad_ldaps_cert`: a server certificate for LDAPS from a PFX the lab packs (a public CA's, no AD Certificate

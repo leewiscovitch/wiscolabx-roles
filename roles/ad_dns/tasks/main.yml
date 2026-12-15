@@ -1,5 +1,5 @@
 ---
-# A controller's DNS service (README.md): forwarders, scavenging, aging. One script that reads first and changes only
+# A controller's DNS service (README.md): forwarders, scavenging, aging; static A records. One script that reads first and changes only
 # what differs, so a second run is changed=0 and check mode says what it would change ($Ansible.CheckMode).
 - name: The forwarder list is not empty
   ansible.builtin.assert:
@@ -61,3 +61,36 @@
   ansible.builtin.debug:
     msg: "{{ ad_dns_result.output }}"
   when: ad_dns_result.output | length > 0   # the script prints a line for each change only
+
+# The records live in the directory-integrated zone, which replicates: they are written on one controller of the play
+# (run_once), never on each (two controllers adding the same name before replication would leave a conflict).
+- name: Static A records
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      param ([object[]]$Records)
+      $WhatIfPreference = $false
+      $Ansible.Changed = $false
+      foreach ($r in $Records) {
+          $zone = $r.zone; $name = $r.name; $want = @($r.addresses | Sort-Object)
+          $now = @(Get-DnsServerResourceRecord -ZoneName $zone -Name $name -RRType A -ErrorAction SilentlyContinue)
+          $have = @($now | ForEach-Object { $_.RecordData.IPv4Address.IPAddressToString } | Sort-Object)
+          $aged = @($now | Where-Object { $_.Timestamp })
+          if ((($have -join ',') -eq ($want -join ',')) -and $aged.Count -eq 0) { continue }
+          $Ansible.Changed = $true
+          "$name.$zone A: $(if ($have) { $have -join ', ' } else { 'none' }) -> $($want -join ', ')"
+          if ($Ansible.CheckMode) { continue }
+          foreach ($o in $now) { Remove-DnsServerResourceRecord -ZoneName $zone -InputObject $o -Force }
+          foreach ($a in $want) { Add-DnsServerResourceRecordA -ZoneName $zone -Name $name -IPv4Address $a }
+      }
+    parameters:
+      Records: "{{ ad_dns_records }}"
+  register: ad_dns_records_result
+  run_once: true
+  when: ad_dns_records | length > 0
+
+- name: What changed in the records (or would)
+  ansible.builtin.debug:
+    msg: "{{ ad_dns_records_result.output }}"
+  run_once: true
+  when: ad_dns_records | length > 0 and ad_dns_records_result.output | length > 0
